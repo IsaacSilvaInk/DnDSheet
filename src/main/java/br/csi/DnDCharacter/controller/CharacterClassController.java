@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -27,6 +28,7 @@ public class CharacterClassController {
     private CharacterClassService characterClassService;
 
     @GetMapping
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @Operation(summary = "Listar classes", description = "Retorna todas as classes customizadas cadastradas.")
     @ApiResponse(responseCode = "200", description = "Lista de classes retornada",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = CharacterClass.class))))
@@ -35,6 +37,7 @@ public class CharacterClassController {
     }
 
     @GetMapping("/user/{userId}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isCurrentUser(#userId)")
     @Operation(summary = "Listar classes de um usuário", description = "Retorna as classes customizadas pertencentes ao usuário informado.")
     @ApiResponse(responseCode = "200", description = "Lista de classes retornada; lista vazia quando o usuário não possui classes",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = CharacterClass.class))))
@@ -44,6 +47,7 @@ public class CharacterClassController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isClassOwner(#id)")
     @Operation(summary = "Buscar classe por ID", description = "Retorna os dados de uma classe, incluindo os bônus por atributo.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Classe encontrada",
@@ -58,6 +62,7 @@ public class CharacterClassController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isCurrentUser(#userId)")
     @Operation(summary = "Criar classe customizada", description = "Cria uma classe para o usuário e permite definir bônus para atributos. Os nomes dos atributos aceitos são strength, dexterity, constitution, intelligence, wisdom e charisma.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Classe criada",
@@ -79,6 +84,7 @@ public class CharacterClassController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (@resourceAuthorizationService.isCurrentUser(#userId) and @resourceAuthorizationService.isClassOwner(#id))")
     @Operation(summary = "Atualizar classe", description = "Atualiza uma classe pertencente ao usuário, incluindo seus bônus de atributos.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Classe atualizada",
@@ -105,6 +111,7 @@ public class CharacterClassController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isClassOwner(#id)")
     @Operation(summary = "Excluir classe", description = "Remove uma classe customizada. Personagens que a utilizavam ficam sem classe associada.")
     @ApiResponse(responseCode = "204", description = "Classe excluída")
     public ResponseEntity<Void> deletar(@Parameter(description = "Identificador da classe", example = "2") @PathVariable Long id) {

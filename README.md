@@ -6,6 +6,7 @@ API REST para gerenciar fichas de personagens de D&D 5ª edição. O projeto per
 
 - Cadastro, consulta, atualização e exclusão de usuários
 - Login com validação de e-mail e senha
+- Autenticação stateless por JWT e permissões `ROLE_USER` / `ROLE_ADMIN`
 - Cadastro e consulta de personagens
 - Associação de personagens e classes ao usuário proprietário
 - Classes customizadas com bônus para Força, Destreza, Constituição, Inteligência, Sabedoria e Carisma
@@ -20,6 +21,8 @@ API REST para gerenciar fichas de personagens de D&D 5ª edição. O projeto per
 - Java 17
 - Spring Boot 4.2
 - Spring Web MVC
+- Spring Security
+- JWT (Auth0 Java JWT)
 - Spring Data JPA
 - PostgreSQL
 - Flyway
@@ -97,18 +100,53 @@ Todos os endpoints são prefixados por `/dnd-character`.
 | Itens | `/api/items` | Cadastro, consulta, atualização e exclusão |
 | Inventário | `/api/characters/{characterId}/items` | Adicionar, listar, atualizar e remover itens |
 
+### Autenticação e autorização
+
+O cadastro público cria contas com a permissão `ROLE_USER`; a senha é persistida com BCrypt. Para entrar, use `POST /dnd-character/api/auth/login` (o endereço legado `/dnd-character/api/users/login` também é aceito). O token retornado deve ser enviado nas rotas protegidas:
+
+```http
+Authorization: Bearer <TOKEN>
+```
+
+Cadastro e login são públicos. A documentação Swagger/OpenAPI também é pública. Todas as demais rotas exigem JWT válido. As listagens globais e as operações de gerenciamento de usuários exigem `ROLE_ADMIN`; rotas de recursos individuais verificam também se o recurso pertence ao usuário autenticado. Para promover uma conta a administradora, faça isso por um procedimento administrativo confiável no banco (por exemplo, `UPDATE users SET role = 'ROLE_ADMIN' WHERE email = 'admin@example.com'`); nunca aceite a role enviada no cadastro.
+
+Exemplo de login:
+
+```http
+POST /dnd-character/api/auth/login
+Content-Type: application/json
+
+{"email":"aria@example.com","password":"senha-de-teste"}
+```
+
+A resposta contém `token`, `tokenType` (`Bearer`) e `expiresIn` em segundos. Credenciais inválidas retornam `401`; token ausente em recurso protegido retorna `401`; usuário autenticado sem permissão retorna `403`.
+
+Configure as variáveis de ambiente antes de iniciar a aplicação:
+
+| Variável | Obrigatória | Padrão | Descrição |
+|---|---|---|---|
+| `JWT_SECRET` | Sim | — | Segredo aleatório com no mínimo 32 bytes para HMAC256; não o armazene no repositório. |
+| `JWT_ISSUER` | Não | `dnd-character-api` | Emissor validado nos tokens. |
+| `JWT_EXPIRATION_SECONDS` | Não | `3600` | Validade do token em segundos. |
+
+O arquivo `.env.example` lista as variáveis, mas Spring Boot não carrega arquivos `.env` automaticamente. No Windows, uma variável de ambiente criada depois que a IDE foi iniciada não aparece nos processos filhos daquela IDE. Para executar pelo PowerShell usando a variável persistida no ambiente do usuário:
+
+```powershell
+$env:JWT_SECRET = [Environment]::GetEnvironmentVariable('JWT_SECRET', 'User')
+.\mvnw.cmd spring-boot:run
+```
+
+Para executar pelo botão da IDE, feche todos os processos da IDE e abra-a novamente após configurar as variáveis; alternativamente, configure `JWT_SECRET` nas variáveis de ambiente da configuração de execução. Em Linux/macOS, use `export` antes de iniciar a IDE ou a aplicação. Gere um valor aleatório forte para `JWT_SECRET`; a aplicação falha na inicialização com uma mensagem explícita se a variável estiver ausente ou tiver menos de 32 bytes.
+
 ### Usuários
 
 ```http
-GET    /dnd-character/api/users
-GET    /dnd-character/api/users/{id}
 POST   /dnd-character/api/users
-PUT    /dnd-character/api/users/{id}
-DELETE /dnd-character/api/users/{id}
-POST   /dnd-character/api/users/login
 ```
 
-Exemplo de cadastro:
+O cadastro retorna apenas identificador, nome, e-mail, role, estado e data de criação. Senhas nunca são incluídas nas respostas. Os endpoints `GET`, `PUT` e `DELETE /api/users/{id}` e `GET /api/users` são exclusivos de administradores.
+
+Exemplo de cadastro público:
 
 ```json
 {
@@ -118,14 +156,7 @@ Exemplo de cadastro:
 }
 ```
 
-Exemplo de login:
-
-```json
-{
-  "email": "aria@example.com",
-  "password": "senha-de-teste"
-}
-```
+As migrations adicionam a role `ROLE_USER` às contas existentes e convertem as senhas legadas em hashes BCrypt, preservando as credenciais atuais.
 
 ### Personagens
 
@@ -241,6 +272,8 @@ Exemplo de associação:
 ```
 
 O item precisa pertencer ao mesmo usuário proprietário do personagem.
+
+Todos os endpoints de personagens, classes, itens e inventário requerem autenticação e devem receber o cabeçalho `Authorization: Bearer <TOKEN>`.
 
 ## Testes
 

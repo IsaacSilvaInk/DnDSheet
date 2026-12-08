@@ -3,6 +3,9 @@ package br.csi.DnDCharacter.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -18,17 +21,29 @@ public class User {
     @Schema(description = "Identificador do usuário", example = "1", accessMode = Schema.AccessMode.READ_ONLY)
     private Long id;
 
+    @NotBlank
+    @Size(max = 100)
     @Column(nullable = false, length = 100)
     @Schema(description = "Nome de exibição", example = "Aria Silva", requiredMode = Schema.RequiredMode.REQUIRED)
     private String name;
 
+    @NotBlank
+    @Email
+    @Size(max = 255)
     @Column(nullable = false, unique = true, length = 255)
     @Schema(description = "E-mail único usado para identificar a conta", example = "aria@example.com", requiredMode = Schema.RequiredMode.REQUIRED)
     private String email;
 
+    @NotBlank
+    @JsonIgnore
     @Column(nullable = false)
-    @Schema(description = "Senha usada para autenticação", example = "senha-de-teste", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(hidden = true)
     private String password;
+
+    @NotBlank
+    @Column(nullable = false, length = 20)
+    @Schema(description = "Permissão da conta", example = "ROLE_USER", accessMode = Schema.AccessMode.READ_ONLY)
+    private String role = "ROLE_USER";
 
     @Column(nullable = false)
     @Schema(description = "Indica se a conta está ativa", example = "true", accessMode = Schema.AccessMode.READ_ONLY)
@@ -71,6 +86,8 @@ public class User {
     public void setEmail(String email) { this.email = email; }
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
     public Boolean getActive() { return active; }
     public void setActive(Boolean active) { this.active = active; }
     public LocalDateTime getCreatedAt() { return createdAt; }

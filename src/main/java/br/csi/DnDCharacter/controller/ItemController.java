@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -27,6 +28,7 @@ public class ItemController {
     private ItemService itemService;
 
     @GetMapping
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @Operation(summary = "Listar itens", description = "Retorna todos os itens customizados cadastrados.")
     @ApiResponse(responseCode = "200", description = "Lista de itens retornada",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = Item.class))))
@@ -35,6 +37,7 @@ public class ItemController {
     }
 
     @GetMapping("/user/{userId}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isCurrentUser(#userId)")
     @Operation(summary = "Listar itens de um usuário", description = "Retorna os itens criados pelo usuário informado.")
     @ApiResponse(responseCode = "200", description = "Lista de itens retornada; lista vazia quando o usuário não possui itens",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = Item.class))))
@@ -44,6 +47,7 @@ public class ItemController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isItemOwner(#id)")
     @Operation(summary = "Buscar item por ID", description = "Retorna os dados de um item customizado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Item encontrado",
@@ -58,6 +62,7 @@ public class ItemController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isCurrentUser(#userId)")
     @Operation(summary = "Criar item", description = "Cadastra um item customizado pertencente ao usuário informado.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Item criado",
@@ -79,6 +84,7 @@ public class ItemController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (@resourceAuthorizationService.isCurrentUser(#userId) and @resourceAuthorizationService.isItemOwner(#id))")
     @Operation(summary = "Atualizar item", description = "Atualiza um item existente pertencente ao usuário informado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Item atualizado",
@@ -105,6 +111,7 @@ public class ItemController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isItemOwner(#id)")
     @Operation(summary = "Excluir item", description = "Remove o item do catálogo do usuário e das associações de inventário correspondentes.")
     @ApiResponse(responseCode = "204", description = "Item excluído")
     public ResponseEntity<Void> deletar(@Parameter(description = "Identificador do item", example = "12") @PathVariable Long id) {

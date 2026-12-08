@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -27,6 +28,7 @@ public class CharacterSheetController {
     private CharacterSheetService characterSheetService;
 
     @GetMapping
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @Operation(summary = "Listar personagens", description = "Retorna todas as fichas cadastradas.")
     @ApiResponse(responseCode = "200", description = "Lista de fichas retornada",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = CharacterSheet.class))))
@@ -35,6 +37,7 @@ public class CharacterSheetController {
     }
 
     @GetMapping("/user/{userId}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isCurrentUser(#userId)")
     @Operation(summary = "Listar personagens de um usuário", description = "Retorna as fichas pertencentes ao usuário informado.")
     @ApiResponse(responseCode = "200", description = "Lista de fichas retornada; lista vazia quando o usuário não possui personagens",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = CharacterSheet.class))))
@@ -44,6 +47,7 @@ public class CharacterSheetController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isCharacterOwner(#id)")
     @Operation(summary = "Buscar personagem por ID", description = "Retorna uma ficha específica.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Ficha encontrada",
@@ -58,6 +62,7 @@ public class CharacterSheetController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isCurrentUser(#userId)")
     @Operation(summary = "Criar personagem", description = "Cria uma ficha para o usuário indicado. classId é opcional; se informado, a classe deve pertencer ao mesmo usuário.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Ficha criada",
@@ -82,6 +87,7 @@ public class CharacterSheetController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (@resourceAuthorizationService.isCurrentUser(#userId) and @resourceAuthorizationService.isCharacterOwner(#id))")
     @Operation(summary = "Atualizar personagem", description = "Substitui os dados da ficha. A ficha e a classe informada devem pertencer ao usuário indicado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Ficha atualizada",
@@ -109,6 +115,7 @@ public class CharacterSheetController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or @resourceAuthorizationService.isCharacterOwner(#id)")
     @Operation(summary = "Excluir personagem", description = "Remove a ficha e os itens associados ao inventário dela.")
     @ApiResponse(responseCode = "204", description = "Ficha excluída")
     public ResponseEntity<Void> deletar(@Parameter(description = "Identificador da ficha", example = "1") @PathVariable Long id) {
